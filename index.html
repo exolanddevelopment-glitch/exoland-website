@@ -140,7 +140,8 @@ document.getElementById('yr').textContent = new Date().getFullYear();
   function onCredential(resp) { token = resp.credential; check(token); }
   $('loginBtn').onclick = function () {
     if (!cfgOk()) { alert('config.js belum diisi.'); return; }
-    var saved = null; try { saved = sessionStorage.getItem('idt'); } catch (e) {}
+    var saved = null, ses = null; try { saved = sessionStorage.getItem('idt'); ses = JSON.parse(localStorage.getItem('elSes') || 'null'); } catch (e) {}
+    if (ses && ses.t) { location.href = '/admin/'; return; }   // already signed in to the admin page on this browser
     if (saved && (jwt(saved).exp || 0) * 1000 - Date.now() > 120000) { location.href = '/admin/'; return; }
     open();
   };

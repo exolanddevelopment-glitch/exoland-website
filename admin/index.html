@@ -9197,8 +9197,11 @@ function initGoogle() {
   renderGoogleButton();
   var ses = null;
   try { ses = JSON.parse(localStorage.getItem('elSes') || 'null'); } catch (e) {}
-  if (ses && ses.t) { idToken = ses.t; sesEmail = ses.e || ''; boot(); }
-  else google.accounts.id.prompt();
+  if (ses && ses.t) { idToken = ses.t; sesEmail = ses.e || ''; boot(); return; }
+  // signed in a moment ago on the front page: use that Google sign-in instead of asking again
+  var idt = null; try { idt = sessionStorage.getItem('idt'); sessionStorage.removeItem('idt'); } catch (e) {}
+  if (idt && jwtExp(idt) - Date.now() > 60000) { onCredential({ credential: idt }); return; }
+  google.accounts.id.prompt();
 }
 $$('[data-logout]').forEach(function (b) { b.onclick = function () { $('userMenu').hidden = true; var t = idToken; var done = function () { cacheClear(); try { localStorage.removeItem('elWhere'); } catch (e) {} signOut(''); location.href = '/'; }; if (t && t.indexOf('S.') === 0) call('endSession', { session: t }).then(done, done); else done(); }; });
 (function waitForGoogle(n) {
