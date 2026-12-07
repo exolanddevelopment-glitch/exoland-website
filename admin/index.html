@@ -6504,7 +6504,7 @@ function openKosRoom(r, noRedraw) {
     if (r.kosong) acts.appendChild(btnEl('Buka di Unit', 'sec', function () { unPendingId = r.key; show('unit'); }));
     else if (me && me.v2) {   // the person (name, KTP, WhatsApp) and the contract (price, dates, bills) are on two pages
       acts.appendChild(btnEl('Buka di Penyewa', 'sec', function () { pyPendingKtr = r.key; show('pny'); }));
-      acts.appendChild(btnEl('Buka di Kontrak', 'sec', function () { knPendingId = r.key; show('kon'); }));
+      acts.appendChild(btnEl('Buka di Kontrak', 'sec', function () { knPendingId = r.key; show(knViewOf(r.key)); }));
     } else acts.appendChild(btnEl('Buka di Penyewa', 'sec', function () { tnPendingKey = r.key; show('penyewa'); }));
   }
   if (acts.children.length) box.appendChild(acts);
@@ -7967,7 +7967,7 @@ function openPy(p) {
       var top = el('div', 'py-kon-top'); top.appendChild(el('b', '', k.id + ' · ' + unitsTxt(k))); top.appendChild(stEl(knState(k)));
       c.appendChild(top);
       c.appendChild(el('div', 'muted', [k.usaha, k.siklus + (k.harga ? ' ' + rp(k.harga) : ''), k.next ? 'tagihan berikutnya ' + dmy(parseIso(k.next.a)) : ''].filter(Boolean).join(' · ')));
-      c.onclick = function () { show('kon'); openKn(k); };
+      c.onclick = function () { show(k.kebun ? 'kebun' : 'kon'); openKn(k); };
       body.appendChild(c);
     });
     body.appendChild(el('h3', 'tn-h3', 'Dokumen'));
@@ -8002,6 +8002,7 @@ $('pyNew').onclick = function () { openPy(null); };
 /* ---------- KONTRAK ---------- */
 /* Kebun / Sawah: a contract is "siap garap lagi" when its garapan has ended and no newer garapan continues it. */
 var kbNext = {};
+function knViewOf(id) { var k = syData && syData.kontrak ? syData.kontrak.filter(function (x) { return x.id === id; })[0] : null; return k && k.kebun ? 'kebun' : 'kon'; }   // farmland contracts open on Kebun / Sawah
 function kbIndex() { kbNext = {}; (syData ? syData.kontrak : []).forEach(function (k) { if (k.dari) kbNext[k.dari] = k.id; }); }
 function kbReady(k) { if (!syData || !isGarap(k.siklus)) return false; var e = parseIso(k.selesai); return !kbNext[k.id] && !k.arsip && !!e && e < today0() && (k.status === 'Aktif' || /panen|kontrak habis/i.test(k.alasan || '')); }
 function knKindUi() {
@@ -8630,7 +8631,7 @@ function renderBills() {
     var ol = el('ol', ''); ol.style.margin = '6px 0 8px 18px'; ol.style.padding = '0';
     ['Buka kontraknya, tekan "Ubah kontrak & jadwal".', 'Isi "Tanggal selesai" (kapan penyewa keluar), kalau masih kosong.', 'Mundurkan "Sudah lunas s/d" ke sebelum bulan yang mau dicatat, lalu Simpan.', 'Kembali ke sini: bulan itu muncul dan bisa dipilih.'].forEach(function (t) { ol.appendChild(el('li', '', t)); });
     hb.appendChild(ol);
-    var kid = chosen.key, go = btnEl('Buka kontrak ' + kid, 'sec', function () { knFilter = 'selesai'; knPendingId = kid; show('kon'); }); go.style.width = 'auto'; go.style.margin = '0';
+    var kid = chosen.key, go = btnEl('Buka kontrak ' + kid, 'sec', function () { knFilter = 'selesai'; knPendingId = kid; show(knViewOf(kid)); }); go.style.width = 'auto'; go.style.margin = '0';
     hb.appendChild(go); box.appendChild(hb);
     if (!groups.length) return;
   } else if (!groups.length) box.appendChild(el('div', 'muted', 'Kontrak ini tidak punya tagihan terbuka.'));
