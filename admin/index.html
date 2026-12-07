@@ -388,6 +388,7 @@
   :root[data-theme="dark"] .st.red { background:#4c1d1d; color:#fca5a5; }
   .js-cicil { grid-column:1 / -1; display:grid; gap:8px; margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); }
   .js-cline { display:flex; gap:8px; align-items:center; flex-wrap:wrap; } .js-cline input { width:auto; flex:1 1 140px; }
+  .un-bulk { display:flex; flex-wrap:wrap; gap:8px; align-items:center; padding:10px 12px; border-bottom:1px solid var(--line); }
   .mini-btn { border:1px solid var(--line); background:var(--surface); color:var(--ink); border-radius:8px; padding:5px 10px; font-size:12.5px; font-weight:600; cursor:pointer; white-space:nowrap; }
   .mini-btn:hover { border-color:var(--ink); }
   .mini-btn.dark { background:var(--btn); color:var(--btn-ink); border-color:var(--btn); }
@@ -8002,12 +8003,12 @@ $('pyNew').onclick = function () { openPy(null); };
 /* Kebun / Sawah: a contract is "siap garap lagi" when its garapan has ended and no newer garapan continues it. */
 var kbNext = {};
 function kbIndex() { kbNext = {}; (syData ? syData.kontrak : []).forEach(function (k) { if (k.dari) kbNext[k.dari] = k.id; }); }
-function kbReady(k) { if (!syData) return false; var e = parseIso(k.selesai); return !kbNext[k.id] && !k.arsip && !!e && e < today0() && (k.status === 'Aktif' || /panen|kontrak habis/i.test(k.alasan || '')); }
+function kbReady(k) { if (!syData || !isGarap(k.siklus)) return false; var e = parseIso(k.selesai); return !kbNext[k.id] && !k.arsip && !!e && e < today0() && (k.status === 'Aktif' || /panen|kontrak habis/i.test(k.alasan || '')); }
 function knKindUi() {
   var kb = knKind === 'kebun';
   var h = $('view-kon').querySelector('.page-head h1'), p = $('view-kon').querySelector('.page-head p');
   h.firstChild.nodeValue = kb ? 'Kebun / Sawah' : 'Kontrak';
-  p.textContent = kb ? 'Garapan kebun dan sawah. Bayar sesudah panen; telat kalau lewat 1 minggu dari tanggal panen.' : 'Perjanjian sewa: siapa, unit mana, berapa lama, dan jadwal tagihannya.';
+  p.textContent = kb ? 'Kebun dan sawah. Garapan bayar sesudah panen (telat kalau lewat 1 minggu dari panen); sewa tahunan bayar di depan seperti kontrak biasa.' : 'Perjanjian sewa: siapa, unit mana, berapa lama, dan jadwal tagihannya.';
   $('knNew').textContent = kb ? '+ Garapan baru' : '+ Kontrak baru';
   $('knSegs').innerHTML = '';
   (kb ? [['garap', 'Sedang garap'], ['siap', 'Siap garap lagi'], ['telat', 'Ada tunggakan'], ['selesai', 'Selesai']] : [['aktif', 'Aktif'], ['telat', 'Ada tunggakan'], ['habis', 'Akan habis'], ['selesai', 'Selesai']]).forEach(function (x) {
@@ -8025,9 +8026,9 @@ function renderKnCards() {
       else if (k.status === 'Aktif') g++; else sl++;
       if (k.status === 'Aktif' && k.nTelat || k.status !== 'Aktif' && k.tunggakan) tl++;
     });
-    cardBtn(box, 'ok', 'Sedang garap', g, 'garapan berjalan', function () { knFilter = 'garap'; renderKnList(); });
+    cardBtn(box, 'ok', 'Sedang garap', g, 'garapan + sewa tahunan berjalan', function () { knFilter = 'garap'; renderKnList(); });
     cardBtn(box, 'kurang', 'Siap garap lagi', sp, 'sudah panen, tekan "Mulai garap"', function () { knFilter = 'siap'; renderKnList(); });
-    cardBtn(box, 'error', 'Ada tunggakan', tl, 'lewat 1 minggu dari panen', function () { knFilter = 'telat'; renderKnList(); });
+    cardBtn(box, 'error', 'Ada tunggakan', tl, 'lewat jatuh tempo', function () { knFilter = 'telat'; renderKnList(); });
     cardBtn(box, 'cek', 'Selesai', sl, 'garapan lama', function () { knFilter = 'selesai'; renderKnList(); });
     return;
   }
@@ -8783,6 +8784,26 @@ function renderUnList() {
   }).sort(unSort);
   var box = $('unList'); box.innerHTML = '';
   if (!list.length) { emptyBox(box, q ? 'Tidak ada unit yang cocok.' : 'Tidak ada unit di sini.'); return; }
+  // searching: move every plot found to Kebun / Sawah (or back to Kontrak) in one go
+  if (q && lv('penyewa') === 'U' && me && me.v2) {
+    var ids = list.filter(function (x) { return x.id; }), notK = ids.filter(function (x) { return !x.kebun; }), isK = ids.filter(function (x) { return x.kebun; });
+    var bar = el('div', 'un-bulk');
+    bar.appendChild(el('span', 'muted', ids.length + ' plot ditemukan · ' + isK.length + ' sudah kebun / sawah'));
+    function bulk(set, on, label) {
+      var b = btnEl(label, on ? '' : 'sec', function () {
+        if (!b._sure) { b._sure = true; b.textContent = 'Yakin? Tekan lagi untuk ' + set.length + ' plot'; return; }
+        b.disabled = true; b.textContent = 'Menyimpan…';
+        call('setUnitKebun', { ids: set.map(function (x) { return x.id; }), kebun: on }).then(function (d) {
+          cacheWrite('getUnits', d); syData = null; applyUnits(d);
+          toast(set.length + ' plot sekarang ada di halaman ' + (on ? 'Kebun / Sawah.' : 'Kontrak.'));
+        }).catch(function (e) { toast(errText(e)); b.disabled = false; b._sure = false; b.textContent = label; });
+      });
+      bar.appendChild(b);
+    }
+    if (notK.length) bulk(notK, true, 'Pindahkan ' + notK.length + ' plot ke Kebun / Sawah');
+    if (isK.length) bulk(isK, false, 'Kembalikan ' + isK.length + ' plot ke Kontrak');
+    box.appendChild(bar);
+  }
   list.slice(0, unShow).forEach(function (x) {
     var b = el('button', 'pay' + (unSel && unKey(unSel) === unKey(x) ? ' on' : '')); b.type = 'button';
     var av = el('div', 'avatar un-av', (x.unit || x.inv.replace(/[^A-Za-z0-9]/g, '').slice(-3)).slice(0, 4));
