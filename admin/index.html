@@ -2371,7 +2371,9 @@ function show(view) {
     if (tnPendingNew) { knPendingNew = tnPendingNew; tnPendingNew = null; view = 'kon'; }
     else if (tnPendingKey) { knPendingId = tnPendingKey; tnPendingKey = null; view = 'kon'; }
     else view = lastTab.sewa === 'kon' ? 'kon' : 'pny';
+    if (knPendingNew && knPendingNew.unitId && unData) { var un = unData.units.filter(function (x) { return x.id === knPendingNew.unitId; })[0]; if (un && un.kebun) view = 'kebun'; }   // new contract on a farm plot
   }
+  if ((view === 'kon' || view === 'kebun') && knPendingId) view = knViewOf(knPendingId, view);   // never open a contract on the wrong tab
   if (SOON[view]) { $('soonTitle').textContent = SOON[view][0]; $('soonSub').textContent = SOON[view][1]; $('soonText').textContent = SOON[view][2]; }
   var sec = SOON[view] ? 'soon' : view;
   if (view === 'kebun' || view === 'kon') { var kind = view === 'kebun' ? 'kebun' : 'kontrak'; if (kind !== knKind) { knKind = kind; knSel = null; knMode = 'view'; knDraft = null; knPick = {}; knFilter = kind === 'kebun' ? 'garap' : 'aktif'; $('knq').value = ''; } sec = 'kon'; knKindUi(); }
@@ -7810,7 +7812,9 @@ function applySewa(d) {
   if (pyPendingId) { var p0 = syPen(pyPendingId); pyPendingId = null; if (p0) { show('pny'); openPy(p0); } }
   else if (pySel && pyMode === 'view') { var p1 = syPen(pySel.id); if (p1) openPy(p1); }
   if (knPendingNew) { var nw = knPendingNew; knPendingNew = null; openKn(null, nw); }
-  else if (knPendingId) { var want = knPendingId; knPendingId = null; var k0 = syKon(want) || syKonByUnitKey(want); if (k0) openKn(k0); else { $('knq').value = want; renderKnList(); } }
+  else if (knPendingId) { var want = knPendingId; knPendingId = null; var k0 = syKon(want) || syKonByUnitKey(want);
+    if (k0 && !!k0.kebun !== (knKind === 'kebun') && (curView === 'kon' || curView === 'kebun')) { knPendingId = want; show(k0.kebun ? 'kebun' : 'kon'); return; }   // data arrived after the jump: move to the right tab
+    if (k0) openKn(k0); else { $('knq').value = want; renderKnList(); } }
   else if (knSel && knMode === 'view') { var k1 = syKon(knSel.id); if (k1) openKn(k1); }
 }
 var syPenBy = {}, syKonBy = {}, syByPny = {};
@@ -8002,7 +8006,10 @@ $('pyNew').onclick = function () { openPy(null); };
 /* ---------- KONTRAK ---------- */
 /* Kebun / Sawah: a contract is "siap garap lagi" when its garapan has ended and no newer garapan continues it. */
 var kbNext = {};
-function knViewOf(id) { var k = syData && syData.kontrak ? syData.kontrak.filter(function (x) { return x.id === id; })[0] : null; return k && k.kebun ? 'kebun' : 'kon'; }   // farmland contracts open on Kebun / Sawah
+function knViewOf(id, fallback) {   // farmland contracts open on Kebun / Sawah, the rest on Kontrak (id = contract ID or unit key)
+  var k = syData && syData.kontrak ? (syKon(id) || syKonByUnitKey(id)) : null;
+  return k ? (k.kebun ? 'kebun' : 'kon') : (fallback === undefined ? 'kon' : fallback);
+}
 function kbIndex() { kbNext = {}; (syData ? syData.kontrak : []).forEach(function (k) { if (k.dari) kbNext[k.dari] = k.id; }); }
 function kbReady(k) { if (!syData || !isGarap(k.siklus)) return false; var e = parseIso(k.selesai); return !kbNext[k.id] && !k.arsip && !!e && e < today0() && (k.status === 'Aktif' || /panen|kontrak habis/i.test(k.alasan || '')); }
 function knKindUi() {
