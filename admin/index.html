@@ -3128,6 +3128,9 @@ function bonHalf(p, img) {
     var L = lines[i];
     rows += '<tr><td class="c">' + (L ? i + 1 : '&nbsp;') + '</td><td>' + (L ? bonEsc(L.ket) + (L.loc ? '<br><span class="al" data-s="' + bonEsc(L.loc.split(', ').slice(1).join(', ')) + '">' + bonEsc(L.loc) + '</span>' : '') : '&nbsp;') + '</td><td class="r">' + (L ? bonRp(L.jml) : '') + '</td></tr>';
   }
+  // Catatan from the payment (all notes of a bayar gabungan), as the last line of KETERANGAN
+  var notes = []; (p.grp ? payments.filter(function (x) { return x.grp === p.grp; }) : [p]).forEach(function (x) { var c = String(x.catatan || '').trim(); if (c && notes.indexOf(c) < 0) notes.push(c); });
+  if (notes.length && !unk) rows += '<tr class="cn"><td></td><td><i>Catatan: ' + bonEsc(notes.join(' · ')) + '</i></td><td></td></tr>';
   var proof = img && /^data:/.test(img) ? '<div class="pbox"><img src="' + img + '" alt="Bukti transfer"><div class="tools"><button data-a="l" title="Putar kiri">⟲</button><button data-a="r" title="Putar kanan">⟳</button><button data-a="o" title="Perkecil">−</button><button data-a="i" title="Perbesar">+</button><button data-a="0" title="Kembalikan">↺</button></div></div>'
     : '<div class="ph">' + (img === 'pdf' ? '<b>BUKTI PDF</b><span>Bukti berupa PDF, lampirkan cetakannya.</span>' : img === 'err' ? '<b>BUKTI ADA</b><span>Tersimpan di Riwayat, tapi foto terlalu lama dimuat. Cetak bon ini sendiri dari Riwayat.</span>'
       : cash ? '<b>TUNAI</b><span>Dibayar cash, tanpa bukti transfer.</span>' : '<b>BUKTI MENYUSUL</b><span>Cetak ulang setelah bukti ditambahkan di Riwayat.</span>') + '</div>';
